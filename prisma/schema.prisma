@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  role      String
+  username  String   @unique
+  password  String
+  status    String   @default("active")
+  createdAt DateTime @default(now())
+  requests  MaterialRequest[]
+  expenses  Expense[]
+}
+
+model Project {
+  id        String   @id @default(cuid())
+  name      String
+  client    String
+  workType  String
+  floor     String?
+  status    String   @default("active")
+  progress  Int      @default(0)
+  createdAt DateTime @default(now())
+  houses    House[]
+  requests  MaterialRequest[]
+  expenses  Expense[]
+  income    Income[]
+}
+
+model House {
+  id             String                @id @default(cuid())
+  code           String
+  floor          String
+  status         String                @default("not_started")
+  projectId      String
+  project        Project               @relation(fields: [projectId], references: [id])
+  materialIssues HouseMaterialIssue[]
+}
+
+model Item {
+  id                 String                @id @default(cuid())
+  code               String                @unique
+  name               String
+  category           String
+  unit               String
+  quantity           Float                 @default(0)
+  minimum            Float                 @default(0)
+  unitCost           Float                 @default(0)
+  createdAt          DateTime              @default(now())
+  houseMaterialIssues HouseMaterialIssue[]
+}
+
+model HouseMaterialIssue {
+  id        String   @id @default(cuid())
+  houseId   String
+  house     House    @relation(fields: [houseId], references: [id])
+  itemId    String
+  item      Item     @relation(fields: [itemId], references: [id])
+  quantity  Float
+  issuedBy  String
+  reason    String?
+  createdAt DateTime @default(now())
+}
+
+model MaterialUsageHistory {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  quantity  Float
+  unit      String   @default("Unit")
+  createdAt DateTime @default(now())
+}
+
+model MaterialRequest {
+  id          String   @id @default(cuid())
+  number      String   @unique
+  itemName    String
+  quantity    Float
+  unit        String
+  destination String
+  purpose     String
+  status      String   @default("Pending")
+  requesterId String
+  requester   User     @relation(fields: [requesterId], references: [id])
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id])
+  createdAt   DateTime @default(now())
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  number      String   @unique
+  category    String
+  description String
+  amount      Float
+  paymentStatus String @default("paid")
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id])
+  recorderId  String
+  recorder    User     @relation(fields: [recorderId], references: [id])
+  createdAt   DateTime @default(now())
+}
+
+model Income {
+  id        String   @id @default(cuid())
+  number    String   @unique
+  payer     String
+  incomeType String
+  amount    Float
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Labour {
+  id         String   @id @default(cuid())
+  date       String
+  project    String
+  location   String
+  labourName String?
+  activity   String
+  category   String
+  workers    Int
+  rate       Float
+  status     String   @default("Submitted")
+  createdAt  DateTime @default(now())
+}
