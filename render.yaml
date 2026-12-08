@@ -3,7 +3,7 @@ services:
     name: springplus-erp
     runtime: node
     plan: starter
-    buildCommand: npm ci && npx prisma generate && npm run build
+    buildCommand: npm ci && npm run build
     startCommand: npx prisma db push && npm start
     healthCheckPath: /
     disk:
