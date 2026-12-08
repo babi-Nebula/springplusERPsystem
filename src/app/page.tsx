@@ -7,7 +7,7 @@ import {
   LayoutDashboard, FolderKanban, Package, ClipboardCheck, Users,
   ReceiptText, Landmark, BarChart3, Search, Bell,
   ChevronDown, Plus, ArrowUpRight, Menu, X, MoreHorizontal,
-  Boxes, WalletCards, CircleAlert, Clock3, Download, Trash2,
+  Boxes, WalletCards, CircleAlert, Clock3, Download, Trash2, Check,
 } from "lucide-react";
 
 type ApiItem = { id: string; code: string; name: string; category: string; quantity: number; unit: string; minimum: number };
@@ -20,6 +20,9 @@ type Language = "en" | "am";
 const amharicText: Record<string, string> = {
   "Dashboard": "ዳሽቦርድ",
   "Projects": "ፕሮጀክቶች",
+  "Room Progress": "የክፍል ሥራ ክትትል",
+  "Project progress": "የፕሮጀክት እድገት",
+  "Select a floor to track its rooms": "ክፍሎቹን ለመከታተል ወለል ይምረጡ",
   "Inventory": "የእቃ ክምችት",
   "Materials in Stock": "በክምችት ያሉ ቁሳቁሶች",
   "Work & Labour": "ሥራ እና ሠራተኞች",
@@ -66,6 +69,16 @@ const amharicText: Record<string, string> = {
   "Complete": "ተጠናቋል",
   "Houses": "ቤቶች",
   "Rooms": "ክፍሎች",
+  "rooms": "ክፍሎች",
+  "Floors": "ወለሎች",
+  "Finished floors": "የተጠናቀቁ ወለሎች",
+  "Finished": "ተጠናቋል",
+  "In progress": "በሂደት ላይ",
+  "Not started": "አልተጀመረም",
+  "Needs work": "ሥራ ይቀራል",
+  "Mark room complete": "ክፍሉን እንደተጠናቀቀ ምልክት ያድርጉ",
+  "Mark room unfinished": "ክፍሉን ያልተጠናቀቀ ብለው ምልክት ያድርጉ",
+  "No rooms are registered for this project.": "ለዚህ ፕሮጀክት ክፍሎች አልተመዘገቡም።",
   "Completed rooms": "የተጠናቀቁ ክፍሎች",
   "Workers": "ሠራተኞች",
   "Low stock items": "ዝቅተኛ ክምችት ያላቸው ዕቃዎች",
@@ -183,6 +196,7 @@ const amharicText: Record<string, string> = {
 const navItems = [
   { label: "Dashboard", icon: LayoutDashboard },
   { label: "Projects", icon: FolderKanban },
+  { label: "Room Progress", icon: ClipboardCheck },
   { label: "Inventory", icon: Package },
   { label: "Materials in Stock", icon: ClipboardCheck },
   { label: "House Materials", icon: Boxes },
@@ -195,10 +209,10 @@ const navItems = [
 const usageChartColors = ["#4358e8", "#13a88a", "#eb9a48", "#9b6ee8", "#e26676", "#2f9fd0", "#8ba33e", "#d06daf"];
 
 const rolePages: Record<string, string[]> = {
-  Founder: ["Dashboard", "Projects", "Inventory", "Materials in Stock", "House Materials", "Work & Labour", "Expenses", "Income", "Reports"],
-  Inspector: ["Dashboard", "Projects", "Materials in Stock", "House Materials", "Work & Labour", "Reports"],
-  "Storekeeper & Inspector": ["Dashboard", "Projects", "Inventory", "Materials in Stock", "House Materials", "Work & Labour", "Reports"],
-  Admin: ["Dashboard", "Projects", "Inventory", "Materials in Stock", "House Materials", "Work & Labour", "Expenses", "Income", "Reports"],
+  Founder: ["Dashboard", "Projects", "Room Progress", "Inventory", "Materials in Stock", "House Materials", "Work & Labour", "Expenses", "Income", "Reports"],
+  Inspector: ["Dashboard", "Projects", "Room Progress", "Materials in Stock", "House Materials", "Work & Labour", "Reports"],
+  "Storekeeper & Inspector": ["Dashboard", "Projects", "Room Progress", "Inventory", "Materials in Stock", "House Materials", "Work & Labour", "Reports"],
+  Admin: ["Dashboard", "Projects", "Room Progress", "Inventory", "Materials in Stock", "House Materials", "Work & Labour", "Expenses", "Income", "Reports"],
 };
 
 const languageStorageKey = "spring-plus-language";
@@ -234,6 +248,9 @@ export default function Home() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [selectedProgressFloor, setSelectedProgressFloor] = useState("Floor 1");
+  const [updatingRoomId, setUpdatingRoomId] = useState<string | null>(null);
+  const [roomProgressError, setRoomProgressError] = useState("");
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [form, setForm] = useState({
     itemName: "", quantity: "", destination: "", purpose: "",
@@ -272,6 +289,39 @@ export default function Home() {
   const loadDashboard = async () => {
     const response = await fetch("/api/dashboard", { cache: "no-store" });
     setDashboard(await response.json());
+  };
+
+  const updateRoomStatus = async (room: Pick<ApiHouse, "id" | "status">) => {
+    const nextStatus = room.status === "completed" ? "not_started" : "completed";
+    setRoomProgressError("");
+    setUpdatingRoomId(room.id);
+    try {
+      const response = await fetch(`/api/rooms/${encodeURIComponent(room.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!response.ok) {
+        const result: unknown = await response.json().catch(() => null);
+        const message = result && typeof result === "object" && "error" in result && typeof result.error === "string"
+          ? result.error
+          : "Could not update room status";
+        throw new Error(message);
+      }
+      setDashboard((current) => {
+        if (!current?.project) return current;
+        const houses = current.project.houses.map((house) =>
+          house.id === room.id ? { ...house, status: nextStatus } : house,
+        );
+        const completedRooms = houses.filter((house) => house.status === "completed").length;
+        const progress = houses.length > 0 ? Math.round((completedRooms / houses.length) * 100) : 0;
+        return { ...current, project: { ...current.project, houses, progress } };
+      });
+    } catch (error) {
+      setRoomProgressError(error instanceof Error ? error.message : "Could not update room status");
+    } finally {
+      setUpdatingRoomId(null);
+    }
   };
 
   useEffect(() => {
@@ -408,7 +458,17 @@ export default function Home() {
   const moduleIsLoading = moduleHasEndpoint && moduleLoadedFor !== active;
   const displayedRows = moduleHasEndpoint ? moduleRows : [];
   const displayedActionError = moduleLoadedFor === active ? actionError : "";
-  const completedRoomCount = dashboard?.project?.houses.filter((house) => house.status === "completed").length ?? 0;
+  const projectRooms = dashboard?.project?.houses ?? [];
+  const progressFloors = [...new Set(projectRooms.map((room) => room.floor))]
+    .sort((a, b) => Number(a.match(/\d+/)?.[0] ?? 0) - Number(b.match(/\d+/)?.[0] ?? 0))
+    .map((name) => {
+      const rooms = projectRooms.filter((room) => room.floor === name).sort((a, b) => a.code.localeCompare(b.code));
+      const completed = rooms.filter((room) => room.status === "completed").length;
+      return { name, rooms, completed, isFinished: rooms.length > 0 && completed === rooms.length };
+    });
+  const selectedFloor = progressFloors.find((floor) => floor.name === selectedProgressFloor) ?? progressFloors[0] ?? null;
+  const finishedFloorCount = progressFloors.filter((floor) => floor.isFinished).length;
+  const completedRoomCount = projectRooms.filter((room) => room.status === "completed").length;
   const selectedHouse = houseRooms.find((house) => house.id === houseIssueForm.houseId);
   const selectedHouseItem = houseMaterialItems.find((item) => item.id === houseIssueForm.itemId);
   const previouslyIssued = displayedRows.reduce((total, row) =>
@@ -746,6 +806,77 @@ export default function Home() {
                 </article>
               </section>
             </>
+          ) : active === "Room Progress" ? (
+            <section className="module-page room-progress-page">
+              <div className="page-heading">
+                <div><p className="eyebrow">{t("SPRING PLUS MANAGEMENT")}</p><h1>{t("Room Progress")}</h1></div>
+                <span className="record-count">{finishedFloorCount} / {progressFloors.length} {t("Finished floors")}</span>
+              </div>
+              <div className="room-progress-summary">
+                <article className="panel"><span>{t("Completed rooms")}</span><strong>{completedRoomCount}<small> / {projectRooms.length}</small></strong></article>
+                <article className="panel"><span>{t("Finished floors")}</span><strong>{finishedFloorCount}<small> / {progressFloors.length}</small></strong></article>
+                <article className="panel"><span>{t("Project progress")}</span><strong>{dashboard?.project?.progress ?? 0}<small>%</small></strong></article>
+              </div>
+              {roomProgressError && <p className="action-error" role="alert">{t(roomProgressError)}</p>}
+              {progressFloors.length === 0 ? (
+                <div className="panel empty-state"><strong>{t("No rooms are registered for this project.")}</strong></div>
+              ) : (
+                <div className="room-progress-layout">
+                  <article className="panel floor-progress-card">
+                    <div className="card-heading"><div><span>{t("Floors")}</span><small>{t("Select a floor to track its rooms")}</small></div></div>
+                    <div className="floor-progress-list">
+                      {progressFloors.map((floor) => {
+                        const status = floor.isFinished ? "Finished" : floor.completed > 0 ? "In progress" : "Not started";
+                        const percentage = floor.rooms.length > 0 ? Math.round((floor.completed / floor.rooms.length) * 100) : 0;
+                        return (
+                          <button
+                            key={floor.name}
+                            type="button"
+                            className={`floor-progress-row ${selectedFloor?.name === floor.name ? "selected" : ""} ${floor.isFinished ? "finished" : ""}`}
+                            aria-pressed={selectedFloor?.name === floor.name}
+                            onClick={() => setSelectedProgressFloor(floor.name)}
+                          >
+                            <span className="floor-progress-heading"><strong>{floor.name}</strong><span>{t(status)}</span></span>
+                            <span className="floor-progress-track"><span style={{ width: `${percentage}%` }} /></span>
+                            <span className="floor-progress-count">{floor.completed} / {floor.rooms.length} {t("rooms")}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </article>
+                  {selectedFloor && (
+                    <article className="panel room-tracker-card">
+                      <div className="card-heading">
+                        <div><span>{selectedFloor.name}</span><small>{selectedFloor.completed} / {selectedFloor.rooms.length} {t("rooms")}</small></div>
+                        <span className={`floor-status-pill ${selectedFloor.isFinished ? "finished" : ""}`}>
+                          {t(selectedFloor.isFinished ? "Finished" : selectedFloor.completed > 0 ? "In progress" : "Not started")}
+                        </span>
+                      </div>
+                      <div className="room-tracker-grid">
+                        {selectedFloor.rooms.map((room) => {
+                          const isComplete = room.status === "completed";
+                          return (
+                            <button
+                              key={room.id}
+                              type="button"
+                              className={`room-tracker-button ${isComplete ? "completed" : ""}`}
+                              aria-label={`${t(isComplete ? "Mark room unfinished" : "Mark room complete")} ${room.code}`}
+                              aria-pressed={isComplete}
+                              disabled={updatingRoomId !== null}
+                              onClick={() => void updateRoomStatus(room)}
+                            >
+                              <span className="room-tracker-check">{isComplete && <Check size={14} />}</span>
+                              <strong>{room.code}</strong>
+                              <small>{t(isComplete ? "Finished" : "Needs work")}</small>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </article>
+                  )}
+                </div>
+              )}
+            </section>
           ) : (
             <section className="module-page">
               <div className="page-heading">
