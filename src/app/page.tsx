@@ -11,10 +11,10 @@ import {
 } from "lucide-react";
 
 type ApiItem = { id: string; code: string; name: string; category: string; quantity: number; unit: string; minimum: number };
-type ApiHouse = { id: string; code: string; floor: string; projectName: string };
+type ApiHouse = { id: string; code: string; floor: string; status: string; projectName: string };
 type ApiRequest = { number: string; itemName: string; quantity: number; unit: string; destination: string; status: string; createdAt: string; requester?: { name: string } };
 type ApiMaterialUsage = { code: string; name: string; unit: string; quantity: number };
-type Dashboard = { project: { name: string; progress: number; houses: unknown[] } | null; inventoryValue: number; expenses: number; income: number; items: ApiItem[]; requests: ApiRequest[]; materialUsage: ApiMaterialUsage[] };
+type Dashboard = { project: { name: string; progress: number; houses: Pick<ApiHouse, "id" | "code" | "floor" | "status">[] } | null; inventoryValue: number; expenses: number; income: number; items: ApiItem[]; requests: ApiRequest[]; materialUsage: ApiMaterialUsage[] };
 type Language = "en" | "am";
 
 const amharicText: Record<string, string> = {
@@ -66,7 +66,7 @@ const amharicText: Record<string, string> = {
   "Complete": "ተጠናቋል",
   "Houses": "ቤቶች",
   "Rooms": "ክፍሎች",
-  "Work areas": "የሥራ ቦታዎች",
+  "Completed rooms": "የተጠናቀቁ ክፍሎች",
   "Workers": "ሠራተኞች",
   "Low stock items": "ዝቅተኛ ክምችት ያላቸው ዕቃዎች",
   "Alert": "ማስጠንቀቂያ",
@@ -408,6 +408,7 @@ export default function Home() {
   const moduleIsLoading = moduleHasEndpoint && moduleLoadedFor !== active;
   const displayedRows = moduleHasEndpoint ? moduleRows : [];
   const displayedActionError = moduleLoadedFor === active ? actionError : "";
+  const completedRoomCount = dashboard?.project?.houses.filter((house) => house.status === "completed").length ?? 0;
   const selectedHouse = houseRooms.find((house) => house.id === houseIssueForm.houseId);
   const selectedHouseItem = houseMaterialItems.find((item) => item.id === houseIssueForm.itemId);
   const previouslyIssued = displayedRows.reduce((total, row) =>
@@ -623,7 +624,7 @@ export default function Home() {
                     </div>
                     <div className="project-numbers">
                     <div><b>{dashboard?.project?.houses.length ?? 0}</b><span>{t("Houses")}</span></div>
-                    <div><b>{dashboard?.project?.houses.length ?? 0}</b><span>{t("Work areas")}</span></div>
+                    <div><b>{completedRoomCount}</b><span>{t("Completed rooms")}</span></div>
                     <div><b>0</b><span>{t("Workers")}</span></div>
                     </div>
                   </div>
