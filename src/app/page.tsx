@@ -529,14 +529,32 @@ export default function Home() {
   const login = async (event: React.FormEvent) => {
     event.preventDefault();
     setLoginError("");
-    const response = await fetch("/api/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: loginName.trim().toLowerCase(), password: loginPassword }),
-    });
-    const account = await response.json();
+    let response: Response;
+    try {
+      response = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: loginName.trim().toLowerCase(), password: loginPassword }),
+      });
+    } catch {
+      setLoginError("Unable to reach the sign-in service. Check your connection and try again.");
+      return;
+    }
+
+    const body: unknown = await response.json().catch(() => null);
+    const account = typeof body === "object" && body !== null
+      ? body as { error?: unknown; name?: unknown; role?: unknown }
+      : null;
     if (!response.ok) {
-      setLoginError(account.error ?? "Unable to sign in");
+      setLoginError(
+        typeof account?.error === "string"
+          ? account.error
+          : "Sign-in service is temporarily unavailable. Please try again later.",
+      );
+      return;
+    }
+    if (typeof account?.name !== "string" || typeof account.role !== "string") {
+      setLoginError("Unexpected response from the sign-in service.");
       return;
     }
     const accountRole = account.role === "Owner / Founder" ? "Founder" : account.role;

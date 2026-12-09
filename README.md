@@ -31,12 +31,10 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Deploy on Render
 
-This project includes a Render Blueprint in `render.yaml`. Create a Blueprint from this repository in Render to configure the web service and its persistent SQLite disk. Persistent disks require a paid Render service; the Blueprint uses the Starter plan and a 1 GB disk.
-
-The deployment uses `DATABASE_URL=file:/var/data/erp.db`, runs Prisma schema synchronization at startup, and keeps the SQLite file on the persistent disk. The local database (`prisma/erp.db`) is intentionally excluded from Git. The Blueprint does not transfer local ERP data; migrate that database securely to the persistent disk before using the deployed app if you need to preserve the existing records.
+This project includes a Render Blueprint in `render.yaml`. Configure `DATABASE_URL` in Render with a PostgreSQL connection string before deploying. The Blueprint runs Prisma schema synchronization at startup.
 
 ## Deploy on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+This app uses PostgreSQL through Prisma; SQLite files are not suitable for persistent storage on Vercel functions. Set the Vercel `DATABASE_URL` environment variable to the connection string for the populated Neon database, replacing any `file:` value. Keep the connection string secret and do not commit it. The local `.env` used for development must also provide a PostgreSQL `DATABASE_URL`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+For more details, see the [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying).

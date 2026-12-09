@@ -6,10 +6,6 @@ services:
     buildCommand: npm ci && npm run build
     startCommand: npx prisma db push && npm start
     healthCheckPath: /
-    disk:
-      name: erp-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: DATABASE_URL
-        value: file:/var/data/erp.db
+        sync: false
