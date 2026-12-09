@@ -263,3 +263,6 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 .notification-entry strong { overflow: hidden; color: #293650; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .notification-entry span, .notification-more, .notification-empty { margin: 0; color: #77839a; font-size: 9px; }
 .notification-link { margin-top: 8px; border: 0; background: transparent; color: #4654d4; font-size: 10px; font-weight: 700; cursor: pointer; }
+@media (max-width: 620px) {
+  .notification-panel { width: min(340px, calc(100vw - 48px)); position: fixed; top: 72px; right: 12px; }
+}
