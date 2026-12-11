@@ -166,6 +166,7 @@ button { cursor: pointer; }
 .work-markers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }.work-markers label { display: flex; align-items: center; gap: 4px; }.work-markers input { accent-color: #4358e8; }
 .room-work-name { display: flex; flex-direction: column; gap: 6px; }
 .verification-status { width: fit-content; border-radius: 10px; background: #fff3dc; color: #b77d31; padding: 4px 7px; font-size: 8px; }
+.verification-status.done { background: #eef1ff; color: #4358e8; }
 .verification-status.verified { background: #edf7f1; color: #4d9a70; }
 .edit-button { height: 30px; border: 1px solid #dfe4ef; border-radius: 7px; background: #fff; color: #4358e8; padding: 0 8px; margin-right: 5px; font-size: 9px; }
 

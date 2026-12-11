@@ -51,6 +51,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const now = new Date();
   const beforePaid = typeof body.beforePaid === "boolean" ? body.beforePaid : existing.beforePaid;
   const afterPaid = typeof body.afterPaid === "boolean" ? body.afterPaid : existing.afterPaid;
+  const workDone = typeof body.workDone === "boolean" ? body.workDone : existing.workDone;
   const updated = await prisma.roomWorkItem.update({
     where: { id: workId },
     data: {
@@ -58,6 +59,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       afterAmount,
       beforePaid,
       afterPaid,
+      workDone,
+      workDoneAt: workDone ? existing.workDoneAt ?? now : null,
       beforePaidAt: beforePaid ? existing.beforePaidAt ?? now : null,
       afterPaidAt: afterPaid ? existing.afterPaidAt ?? now : null,
       ...(typeof body.inspectorStatus === "string" ? {

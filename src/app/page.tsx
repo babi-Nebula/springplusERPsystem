@@ -17,6 +17,8 @@ type ApiRoomWork = {
   houseId: string;
   section: string;
   workName: string;
+  workDone: boolean;
+  workDoneAt: string | null;
   inspectorStatus: string;
   inspectorName: string | null;
   inspectorSignedAt: string | null;
@@ -665,6 +667,7 @@ export default function Home() {
       afterAmount: number;
       beforePaid: boolean;
       afterPaid: boolean;
+      workDone: boolean;
       inspectorStatus: string;
       inspectorName: string;
       founderStatus: string;
@@ -709,6 +712,7 @@ export default function Home() {
           ...roomWorkItems.map((work) => ({
             section: work.section,
             work: work.workName,
+            workDone: work.workDone ? "Done" : "Not done",
             inspector: work.inspectorStatus === "signed" ? `Signed${work.inspectorName ? ` - ${work.inspectorName}` : ""}` : "Pending",
             founder: work.founderStatus === "verified" ? `Verified${work.founderName ? ` - ${work.founderName}` : ""}` : "Pending",
             before: work.beforeAmount,
@@ -1108,12 +1112,14 @@ export default function Home() {
                                   <div className="room-work-row" key={work.id}>
                                     <div className="room-work-name">
                                       <strong>{work.workName}</strong>
-                                      <span className={`verification-status ${work.inspectorStatus === "signed" && work.founderStatus === "verified" ? "verified" : ""}`}>
+                                      <span className={`verification-status ${work.workDone ? "done" : ""} ${work.inspectorStatus === "signed" && work.founderStatus === "verified" ? "verified" : ""}`}>
                                         {work.inspectorStatus === "signed" && work.founderStatus === "verified"
                                           ? "Verified"
                                           : work.inspectorStatus === "signed"
                                             ? "Inspector signed"
-                                            : "Needs verification"}
+                                            : work.workDone
+                                              ? "Work done - needs verification"
+                                              : "Work not done"}
                                       </span>
                                     </div>
                                     <div className="form-grid">
@@ -1121,6 +1127,7 @@ export default function Home() {
                                       <label>After ETB<input type="number" min="0" value={work.afterAmount} onChange={(event) => setRoomWorkItems((current) => current.map((item) => item.id === work.id ? { ...item, afterAmount: Number(event.target.value) } : item))} /></label>
                                     </div>
                                     <div className="work-markers">
+                                      <label><input type="checkbox" checked={work.workDone} onChange={(event) => void updateRoomWork(work, { workDone: event.target.checked })} /> Work is done</label>
                                       <label><input type="checkbox" checked={work.beforePaid} onChange={(event) => void updateRoomWork(work, { beforePaid: event.target.checked })} /> Before paid</label>
                                       <label><input type="checkbox" checked={work.afterPaid} onChange={(event) => void updateRoomWork(work, { afterPaid: event.target.checked })} /> After paid</label>
                                       <label>

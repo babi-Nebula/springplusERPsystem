@@ -51,6 +51,8 @@ model RoomWorkItem {
   house              House    @relation(fields: [houseId], references: [id], onDelete: Cascade)
   section            String
   workName           String
+  workDone           Boolean  @default(false)
+  workDoneAt         DateTime?
   inspectorStatus    String   @default("pending")
   inspectorName      String?
   inspectorSignedAt  DateTime?
