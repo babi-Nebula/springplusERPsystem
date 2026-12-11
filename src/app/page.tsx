@@ -1120,7 +1120,7 @@ export default function Home() {
                                             ? "Inspector signed"
                                             : work.workDone
                                               ? "Work done - needs verification"
-                                              : "Work not done"}
+                                              : "Needs verification"}
                                       </span>
                                     </div>
                                     <div className="form-grid">
