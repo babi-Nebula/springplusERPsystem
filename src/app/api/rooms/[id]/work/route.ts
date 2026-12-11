@@ -6,9 +6,9 @@ const roomWorkGroups: Record<string, string[]> = {
   B: ["Core drilling Ø110", "Core drilling Ø75", "Core drilling Ø50"],
   C: ["PVC Ø110 riser and connection", "PVC Ø75", "PVC Ø50 riser connection"],
   D: ["Marble staircase", "Marble landing", "Marble skirting"],
-  E: ["Limestone copping at backside balcony"],
-  F: ["Concrete casting", "Carpentry and joinery", "Concret cast", "Plaster"],
-  G: ["Gypsum board", "Carpentry", "Gypsum board", "Gypsum chuck"],
+  E: ["Limestone coping - back side balcony"],
+  F: ["Concrete casting", "Carpentry and joinery", "Concrete cast", "Plaster"],
+  G: ["Gypsum board", "Carpentry", "Gypsum board", "Gypsum chalk"],
   H: ["Down pipe work", "Ø110 core drilling with installation"],
 };
 
@@ -49,15 +49,17 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   }
 
   const now = new Date();
+  const beforePaid = typeof body.beforePaid === "boolean" ? body.beforePaid : existing.beforePaid;
+  const afterPaid = typeof body.afterPaid === "boolean" ? body.afterPaid : existing.afterPaid;
   const updated = await prisma.roomWorkItem.update({
     where: { id: workId },
     data: {
       beforeAmount,
       afterAmount,
-      beforePaid: body.beforePaid === true,
-      afterPaid: body.afterPaid === true,
-      beforePaidAt: body.beforePaid === true ? existing.beforePaidAt ?? now : null,
-      afterPaidAt: body.afterPaid === true ? existing.afterPaidAt ?? now : null,
+      beforePaid,
+      afterPaid,
+      beforePaidAt: beforePaid ? existing.beforePaidAt ?? now : null,
+      afterPaidAt: afterPaid ? existing.afterPaidAt ?? now : null,
       ...(typeof body.inspectorStatus === "string" ? {
         inspectorStatus: body.inspectorStatus,
         inspectorName: typeof body.inspectorName === "string" ? body.inspectorName.trim() || null : existing.inspectorName,

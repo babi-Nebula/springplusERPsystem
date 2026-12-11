@@ -1055,16 +1055,41 @@ export default function Home() {
                                 <h3>Section {section}</h3>
                                 {sectionItems.map((work) => (
                                   <div className="room-work-row" key={work.id}>
-                                    <strong>{work.workName}</strong>
+                                    <div className="room-work-name">
+                                      <strong>{work.workName}</strong>
+                                      <span className={`verification-status ${work.inspectorStatus === "signed" && work.founderStatus === "verified" ? "verified" : ""}`}>
+                                        {work.inspectorStatus === "signed" && work.founderStatus === "verified"
+                                          ? "Verified"
+                                          : work.inspectorStatus === "signed"
+                                            ? "Inspector signed"
+                                            : "Needs verification"}
+                                      </span>
+                                    </div>
                                     <div className="form-grid">
                                       <label>Before ETB<input type="number" min="0" value={work.beforeAmount} onChange={(event) => setRoomWorkItems((current) => current.map((item) => item.id === work.id ? { ...item, beforeAmount: Number(event.target.value) } : item))} /></label>
                                       <label>After ETB<input type="number" min="0" value={work.afterAmount} onChange={(event) => setRoomWorkItems((current) => current.map((item) => item.id === work.id ? { ...item, afterAmount: Number(event.target.value) } : item))} /></label>
                                     </div>
                                     <div className="work-markers">
-                                      <label><input type="checkbox" checked={work.beforePaid} onChange={(event) => void updateRoomWork(work, { beforePaid: event.target.checked, beforeAmount: work.beforeAmount })} /> Before paid</label>
-                                      <label><input type="checkbox" checked={work.afterPaid} onChange={(event) => void updateRoomWork(work, { afterPaid: event.target.checked, afterAmount: work.afterAmount })} /> After paid</label>
-                                      <label><input type="checkbox" checked={work.inspectorStatus === "signed"} onChange={(event) => void updateRoomWork(work, { inspectorStatus: event.target.checked ? "signed" : "pending", inspectorName: accountName })} /> Inspector sign</label>
-                                      <label><input type="checkbox" checked={work.founderStatus === "verified"} onChange={(event) => void updateRoomWork(work, { founderStatus: event.target.checked ? "verified" : "pending", founderName: accountName })} /> Founder verify</label>
+                                      <label><input type="checkbox" checked={work.beforePaid} onChange={(event) => void updateRoomWork(work, { beforePaid: event.target.checked })} /> Before paid</label>
+                                      <label><input type="checkbox" checked={work.afterPaid} onChange={(event) => void updateRoomWork(work, { afterPaid: event.target.checked })} /> After paid</label>
+                                      <label>
+                                        <input
+                                          type="checkbox"
+                                          checked={work.inspectorStatus === "signed"}
+                                          disabled={!["Inspector", "Storekeeper & Inspector", "Admin"].includes(role)}
+                                          onChange={(event) => void updateRoomWork(work, { inspectorStatus: event.target.checked ? "signed" : "pending", inspectorName: accountName })}
+                                        />
+                                        Inspector sign{work.inspectorName ? ` - ${work.inspectorName}` : ""}
+                                      </label>
+                                      <label>
+                                        <input
+                                          type="checkbox"
+                                          checked={work.founderStatus === "verified"}
+                                          disabled={role !== "Founder"}
+                                          onChange={(event) => void updateRoomWork(work, { founderStatus: event.target.checked ? "verified" : "pending", founderName: accountName })}
+                                        />
+                                        Founder verify{work.founderName ? ` - ${work.founderName}` : ""}
+                                      </label>
                                     </div>
                                     <button type="button" className="secondary-button" onClick={() => void updateRoomWork(work, { beforeAmount: work.beforeAmount, afterAmount: work.afterAmount })}>Save work & payment</button>
                                   </div>
