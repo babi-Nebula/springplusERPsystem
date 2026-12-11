@@ -2,7 +2,13 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
-  return NextResponse.json(await prisma.item.findMany({ orderBy: { name: "asc" } }));
+  return NextResponse.json(await prisma.item.findMany({ orderBy: { name: "asc" } }), {
+    headers: {
+      "Cache-Control": "no-store, no-cache, must-revalidate",
+      "Pragma": "no-cache",
+      "Expires": "0",
+    },
+  });
 }
 
 export async function POST(request: Request) {

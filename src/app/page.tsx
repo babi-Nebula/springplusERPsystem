@@ -312,7 +312,8 @@ export default function Home() {
   );
 
   const loadDashboard = async () => {
-    const response = await fetch("/api/dashboard", { cache: "no-store" });
+    const response = await fetch("/api/dashboard", { cache: "no-store", headers: { "Cache-Control": "no-cache" } });
+    if (!response.ok) return;
     setDashboard(await response.json());
   };
 
@@ -467,7 +468,7 @@ export default function Home() {
         setHouseIssueForm({ houseId: "", itemId: "", quantity: "", issuedBy: "", reason: "" });
         setModuleRows((current) => [result as Record<string, unknown>, ...current]);
         setModalOpen(false);
-        void loadDashboard();
+        await loadDashboard();
         return;
       }
 
@@ -503,7 +504,7 @@ export default function Home() {
       setModuleRows((current) => [result as Record<string, unknown>, ...current]);
       setForm({ itemName: "", quantity: "", destination: "", purpose: "", name: "", client: "", workType: "", floor: "", code: "", unit: "", project: "", category: "", payer: "", activity: "", labourName: "", workers: "", rate: "", date: "", floorCount: "1", roomsPerFloor: "1", status: "active" });
       setModalOpen(false);
-      void loadDashboard();
+      await loadDashboard();
     } catch {
       setActionError("Could not save this record");
     } finally {
