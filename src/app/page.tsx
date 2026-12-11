@@ -288,6 +288,7 @@ export default function Home() {
   const [actionError, setActionError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [selectedWorkRoomId, setSelectedWorkRoomId] = useState("");
   const [roomWorkItems, setRoomWorkItems] = useState<ApiRoomWork[]>([]);
   const [loadingRoomWork, setLoadingRoomWork] = useState(false);
@@ -434,6 +435,10 @@ export default function Home() {
     event.preventDefault();
     if (editingProjectId) {
       await saveProjectEdit();
+      return;
+    }
+    if (editingItemId) {
+      await saveItemEdit();
       return;
     }
     if (isSaving) return;
@@ -602,6 +607,52 @@ export default function Home() {
       await loadDashboard();
     } catch {
       setActionError("Could not update project");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const editItem = (row: Record<string, unknown>) => {
+    setEditingItemId(String(row.id));
+    setForm((current) => ({
+      ...current,
+      code: String(row.code ?? ""),
+      itemName: String(row.name ?? ""),
+      category: String(row.category ?? ""),
+      unit: String(row.unit ?? ""),
+      quantity: String(row.quantity ?? "0"),
+    }));
+    setModalOpen(true);
+  };
+
+  const saveItemEdit = async () => {
+    if (!editingItemId) return;
+    setIsSaving(true);
+    setActionError("");
+    try {
+      const response = await fetch(`/api/items/${encodeURIComponent(editingItemId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-cache" },
+        body: JSON.stringify({
+          code: form.code,
+          name: form.itemName,
+          category: form.category,
+          unit: form.unit,
+          quantity: form.quantity,
+          minimum: "0",
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setActionError(result.error ?? "Could not update material stock");
+        return;
+      }
+      setModuleRows((current) => current.map((row) => row.id === editingItemId ? result as Record<string, unknown> : row));
+      setEditingItemId(null);
+      setModalOpen(false);
+      await loadDashboard();
+    } catch {
+      setActionError("Could not update material stock");
     } finally {
       setIsSaving(false);
     }
@@ -1110,7 +1161,7 @@ export default function Home() {
                 <div><p className="eyebrow">{t("SPRING PLUS MANAGEMENT")}</p><h1>{t(active)}</h1></div>
                 <div className="heading-actions">
                   <button className="secondary-button" onClick={exportPdf}><Download size={15} /> {t("Export PDF")}</button>
-                  <button className="primary-button" onClick={() => setModalOpen(true)}><Plus size={16} /> {t("Add")} {t(active === "Work & Labour" ? "labour" : "record")}</button>
+                  <button className="primary-button" onClick={() => { setEditingProjectId(null); setEditingItemId(null); setModalOpen(true); }}><Plus size={16} /> {t("Add")} {t(active === "Work & Labour" ? "labour" : "record")}</button>
                 </div>
               </div>
               <article className="panel management-table">
@@ -1141,6 +1192,9 @@ export default function Home() {
                                 {active === "Projects" && (
                                   <button className="edit-button" type="button" aria-label="Edit project" title="Edit project" onClick={() => editProject(row)}>Edit</button>
                                 )}
+                                {(active === "Inventory" || active === "Materials in Stock") && (
+                                  <button className="edit-button" type="button" aria-label="Edit material stock" title="Edit material stock" onClick={() => editItem(row)}>Edit</button>
+                                )}
                                 <button className="delete-button" aria-label={t("Delete")} title={t("Delete")} onClick={() => deleteRow(row)}><Trash2 size={15} /></button>
                               </td>
                             )}
@@ -1157,9 +1211,9 @@ export default function Home() {
       </main>
 
       {modalOpen && (
-        <div className="modal-backdrop" onMouseDown={() => setModalOpen(false)}>
+        <div className="modal-backdrop" onMouseDown={() => { setModalOpen(false); setEditingProjectId(null); setEditingItemId(null); }}>
           <form className="modal" onSubmit={submitRequest} onMouseDown={(event) => event.stopPropagation()}>
-            <div className="modal-heading"><div><p className="eyebrow">{editingProjectId ? "EDIT PROJECT" : t("NEW RECORD")}</p><h2>{t(active)}</h2></div><button type="button" className="icon-plain" aria-label={t("Close")} onClick={() => { setModalOpen(false); setEditingProjectId(null); }}><X size={19} /></button></div>
+            <div className="modal-heading"><div><p className="eyebrow">{editingProjectId ? "EDIT PROJECT" : editingItemId ? "EDIT MATERIAL STOCK" : t("NEW RECORD")}</p><h2>{t(active)}</h2></div><button type="button" className="icon-plain" aria-label={t("Close")} onClick={() => { setModalOpen(false); setEditingProjectId(null); setEditingItemId(null); }}><X size={19} /></button></div>
             {active === "Projects" && <>
               <label>{t("Project name")}<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
               <div className="form-grid"><label>{t("Client")}<input value={form.client} onChange={(e) => setForm({ ...form, client: e.target.value })} /></label><label>{t("Work type")}<input value={form.workType} onChange={(e) => setForm({ ...form, workType: e.target.value })} /></label></div>
