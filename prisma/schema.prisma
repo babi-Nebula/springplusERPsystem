@@ -42,6 +42,31 @@ model House {
   projectId      String
   project        Project               @relation(fields: [projectId], references: [id])
   materialIssues HouseMaterialIssue[]
+  workItems      RoomWorkItem[]
+}
+
+model RoomWorkItem {
+  id                 String   @id @default(cuid())
+  houseId            String
+  house              House    @relation(fields: [houseId], references: [id], onDelete: Cascade)
+  section            String
+  workName           String
+  inspectorStatus    String   @default("pending")
+  inspectorName      String?
+  inspectorSignedAt  DateTime?
+  founderStatus      String   @default("pending")
+  founderName        String?
+  founderVerifiedAt  DateTime?
+  beforeAmount       Float    @default(0)
+  afterAmount        Float    @default(0)
+  beforePaid         Boolean  @default(false)
+  afterPaid          Boolean  @default(false)
+  beforePaidAt       DateTime?
+  afterPaidAt        DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([houseId, section, workName])
 }
 
 model Item {

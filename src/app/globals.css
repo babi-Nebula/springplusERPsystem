@@ -157,6 +157,14 @@ button { cursor: pointer; }
 .room-tracker-button strong { max-width: 100%; overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .room-tracker-button small { color: #929bad; font-size: 8px; }
 .room-tracker-button.completed small { color: #4d9a70; }
+.room-tracker-status { width: 100%; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 0; background: transparent; color: inherit; }
+.room-work-open { border: 0; border-top: 1px solid #edf0f5; background: transparent; color: #4358e8; padding: 5px 8px 7px; font-size: 8px; }
+.room-work-panel { margin-top: 14px; border-top: 1px solid #edf0f5; padding-top: 12px; max-height: 520px; overflow-y: auto; }
+.room-work-section { margin-top: 12px; }.room-work-section h3 { margin: 0 0 7px; color: #4358e8; font-size: 10px; }
+.room-work-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(180px, .8fr) minmax(220px, 1fr) auto; align-items: center; gap: 8px; border: 1px solid #edf0f5; border-radius: 8px; margin-bottom: 7px; padding: 8px; }
+.room-work-row > strong { font-size: 9px; }.room-work-row .form-grid { gap: 6px; }.room-work-row label { color: #747d90; font-size: 8px; }.room-work-row input[type="number"] { width: 100%; height: 32px; border: 1px solid #e4e9f1; border-radius: 6px; padding: 5px 7px; }
+.work-markers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }.work-markers label { display: flex; align-items: center; gap: 4px; }.work-markers input { accent-color: #4358e8; }
+.edit-button { height: 30px; border: 1px solid #dfe4ef; border-radius: 7px; background: #fff; color: #4358e8; padding: 0 8px; margin-right: 5px; font-size: 9px; }
 
 @media (max-width: 900px) {
   .room-progress-layout { grid-template-columns: 1fr; }

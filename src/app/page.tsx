@@ -12,6 +12,22 @@ import {
 
 type ApiItem = { id: string; code: string; name: string; category: string; quantity: number; unit: string; minimum: number };
 type ApiHouse = { id: string; code: string; floor: string; status: string; projectName: string };
+type ApiRoomWork = {
+  id: string;
+  houseId: string;
+  section: string;
+  workName: string;
+  inspectorStatus: string;
+  inspectorName: string | null;
+  inspectorSignedAt: string | null;
+  founderStatus: string;
+  founderName: string | null;
+  founderVerifiedAt: string | null;
+  beforeAmount: number;
+  afterAmount: number;
+  beforePaid: boolean;
+  afterPaid: boolean;
+};
 type ApiRequest = { number: string; itemName: string; quantity: number; unit: string; destination: string; status: string; createdAt: string; requester?: { name: string } };
 type ApiMaterialUsage = { code: string; name: string; unit: string; quantity: number };
 type Dashboard = { project: { name: string; progress: number; houses: Pick<ApiHouse, "id" | "code" | "floor" | "status">[] } | null; inventoryValue: number; expenses: number; income: number; items: ApiItem[]; requests: ApiRequest[]; materialUsage: ApiMaterialUsage[] };
@@ -256,6 +272,7 @@ export default function Home() {
     itemName: "", quantity: "", destination: "", purpose: "",
     name: "", client: "", workType: "", floor: "", code: "", unit: "", project: "",
     category: "", payer: "", activity: "", labourName: "", workers: "", rate: "", date: "",
+    floorCount: "1", roomsPerFloor: "1", status: "active",
   });
   const [houseIssueForm, setHouseIssueForm] = useState({ houseId: "", itemId: "", quantity: "", issuedBy: "", reason: "" });
   const [houseRooms, setHouseRooms] = useState<ApiHouse[]>([]);
@@ -269,6 +286,11 @@ export default function Home() {
   const [moduleRows, setModuleRows] = useState<Record<string, unknown>[]>([]);
   const [moduleLoadedFor, setModuleLoadedFor] = useState("");
   const [actionError, setActionError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
+  const [selectedWorkRoomId, setSelectedWorkRoomId] = useState("");
+  const [roomWorkItems, setRoomWorkItems] = useState<ApiRoomWork[]>([]);
+  const [loadingRoomWork, setLoadingRoomWork] = useState(false);
   const t = (text: string) => language === "am" ? amharicText[text] ?? text : text;
   const changeLanguage = (value: string) => {
     if (value === "en" || value === "am") {
@@ -289,6 +311,22 @@ export default function Home() {
   const loadDashboard = async () => {
     const response = await fetch("/api/dashboard", { cache: "no-store" });
     setDashboard(await response.json());
+  };
+
+  const loadRoomWorkItems = async (roomId: string) => {
+    setLoadingRoomWork(true);
+    setRoomProgressError("");
+    try {
+      const response = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/work`, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Could not load room work items");
+      setRoomWorkItems(Array.isArray(result) ? result : []);
+    } catch (error) {
+      setRoomProgressError(error instanceof Error ? error.message : "Could not load room work items");
+      setRoomWorkItems([]);
+    } finally {
+      setLoadingRoomWork(false);
+    }
   };
 
   const updateRoomStatus = async (room: Pick<ApiHouse, "id" | "status">) => {
@@ -394,46 +432,76 @@ export default function Home() {
 
   const submitRequest = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (active === "House Materials") {
-      const response = await fetch("/api/house-materials", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(houseIssueForm),
-      });
-      if (!response.ok) {
-        const result = await response.json();
-        setActionError(result.error ?? "Could not save this material issue");
+    if (editingProjectId) {
+      await saveProjectEdit();
+      return;
+    }
+    if (isSaving) return;
+    setIsSaving(true);
+    setActionError("");
+
+    try {
+      if (active === "House Materials") {
+        const response = await fetch("/api/house-materials", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(houseIssueForm),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          setActionError(result.error ?? "Could not save this material issue");
+          return;
+        }
+        setHouseMaterialItems((current) => current.map((item) =>
+          item.id === houseIssueForm.itemId
+            ? { ...item, quantity: Math.max(0, item.quantity - Number(houseIssueForm.quantity)) }
+            : item,
+        ));
+        setHouseIssueForm({ houseId: "", itemId: "", quantity: "", issuedBy: "", reason: "" });
+        setModuleRows((current) => [result as Record<string, unknown>, ...current]);
+        setModalOpen(false);
+        void loadDashboard();
         return;
       }
-      setHouseMaterialItems((current) => current.map((item) =>
-        item.id === houseIssueForm.itemId
-          ? { ...item, quantity: Math.max(0, item.quantity - Number(houseIssueForm.quantity)) }
-          : item,
-      ));
-      setHouseIssueForm({ houseId: "", itemId: "", quantity: "", issuedBy: "", reason: "" });
-      setActionError("");
-      setModalOpen(false);
-      loadDashboard();
-      return;
-    }
 
-    let endpoint = "/api/requests";
-    let payload: Record<string, string> = { ...form, unit: form.unit || "Piece" };
-    if (active === "Projects") { endpoint = "/api/projects"; payload = { name: form.name, client: form.client, workType: form.workType, floor: form.floor }; }
-    if (active === "Inventory" || active === "Materials in Stock") { endpoint = "/api/items"; payload = { code: form.code, name: form.itemName, category: form.category, unit: form.unit, quantity: form.quantity, minimum: "0" }; }
-    if (active === "Work & Labour") { endpoint = "/api/labour"; payload = { date: form.date, project: form.project, location: form.floor, labourName: form.labourName, activity: form.activity, category: form.category, workers: form.workers, rate: form.rate }; }
-    if (active === "Expenses") { endpoint = "/api/expenses"; payload = { category: form.category, description: form.purpose, amount: form.quantity }; }
-    if (active === "Income") { endpoint = "/api/income"; payload = { payer: form.payer, incomeType: form.category, amount: form.quantity }; }
-    const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    if (!response.ok) {
-      const result = await response.json();
-      setActionError(result.error ?? "Could not save this record");
-      return;
+      let endpoint = "/api/requests";
+      let payload: Record<string, string> = { ...form, unit: form.unit || "Piece" };
+      if (active === "Projects") {
+        endpoint = "/api/projects";
+        payload = {
+          name: form.name,
+          client: form.client,
+          workType: form.workType,
+          floor: form.floor,
+          floorCount: form.floorCount,
+          roomsPerFloor: form.roomsPerFloor,
+        };
+      }
+      if (active === "Inventory" || active === "Materials in Stock") { endpoint = "/api/items"; payload = { code: form.code, name: form.itemName, category: form.category, unit: form.unit, quantity: form.quantity, minimum: "0" }; }
+      if (active === "Work & Labour") { endpoint = "/api/labour"; payload = { date: form.date, project: form.project, location: form.floor, labourName: form.labourName, activity: form.activity, category: form.category, workers: form.workers, rate: form.rate }; }
+      if (active === "Expenses") { endpoint = "/api/expenses"; payload = { category: form.category, description: form.purpose, amount: form.quantity }; }
+      if (active === "Income") { endpoint = "/api/income"; payload = { payer: form.payer, incomeType: form.category, amount: form.quantity }; }
+
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setActionError(result.error ?? "Could not save this record");
+        return;
+      }
+
+      setModuleRows((current) => [result as Record<string, unknown>, ...current]);
+      setForm({ itemName: "", quantity: "", destination: "", purpose: "", name: "", client: "", workType: "", floor: "", code: "", unit: "", project: "", category: "", payer: "", activity: "", labourName: "", workers: "", rate: "", date: "", floorCount: "1", roomsPerFloor: "1", status: "active" });
+      setModalOpen(false);
+      void loadDashboard();
+    } catch {
+      setActionError("Could not save this record");
+    } finally {
+      setIsSaving(false);
     }
-    setActionError("");
-    setForm({ itemName: "", quantity: "", destination: "", purpose: "", name: "", client: "", workType: "", floor: "", code: "", unit: "", project: "", category: "", payer: "", activity: "", labourName: "", workers: "", rate: "", date: "" });
-    setModalOpen(false);
-    loadDashboard();
   };
 
   const items = dashboard?.items ?? [];
@@ -500,6 +568,76 @@ export default function Home() {
     await loadDashboard();
   };
 
+  const editProject = async (row: Record<string, unknown>) => {
+    setEditingProjectId(String(row.id));
+    setForm((current) => ({
+      ...current,
+      name: String(row.name ?? ""),
+      client: String(row.client ?? ""),
+      workType: String(row.workType ?? ""),
+      floor: String(row.floor ?? ""),
+      status: String(row.status ?? "active"),
+    }));
+    setModalOpen(true);
+  };
+
+  const saveProjectEdit = async () => {
+    if (!editingProjectId) return;
+    setIsSaving(true);
+    setActionError("");
+    try {
+      const response = await fetch(`/api/projects/${encodeURIComponent(editingProjectId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: form.name, client: form.client, workType: form.workType, floor: form.floor }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setActionError(result.error ?? "Could not update project");
+        return;
+      }
+      setModuleRows((current) => current.map((row) => row.id === editingProjectId ? result as Record<string, unknown> : row));
+      setEditingProjectId(null);
+      setModalOpen(false);
+      await loadDashboard();
+    } catch {
+      setActionError("Could not update project");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const updateRoomWork = async (
+    work: ApiRoomWork,
+    patch: Partial<{
+      beforeAmount: number;
+      afterAmount: number;
+      beforePaid: boolean;
+      afterPaid: boolean;
+      inspectorStatus: string;
+      inspectorName: string;
+      founderStatus: string;
+      founderName: string;
+    }>,
+  ) => {
+    setLoadingRoomWork(true);
+    setRoomProgressError("");
+    try {
+      const response = await fetch(`/api/rooms/${encodeURIComponent(work.houseId)}/work`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workId: work.id, ...patch }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Could not update room work");
+      setRoomWorkItems((current) => current.map((item) => item.id === work.id ? result as ApiRoomWork : item));
+    } catch (error) {
+      setRoomProgressError(error instanceof Error ? error.message : "Could not update room work");
+    } finally {
+      setLoadingRoomWork(false);
+    }
+  };
+
   const exportPdf = async () => {
     const { jsPDF } = await import("jspdf");
     const pdf = new jsPDF();
@@ -514,7 +652,30 @@ export default function Home() {
     pdf.setFontSize(9);
     pdf.text(`Prepared by: ${accountName} | Role: ${role} | Date: ${new Date().toLocaleDateString()}`, 14, 48);
     let y = 58;
-    for (const row of moduleRows) {
+    const rowsToExport: Record<string, unknown>[] = active === "Room Progress"
+      ? [
+          { project: dashboard?.project?.name ?? "No project", progress: `${dashboard?.project?.progress ?? 0}%`, completedRooms: `${completedRoomCount}/${projectRooms.length}` },
+          ...roomWorkItems.map((work) => ({
+            section: work.section,
+            work: work.workName,
+            inspector: work.inspectorStatus === "signed" ? `Signed${work.inspectorName ? ` - ${work.inspectorName}` : ""}` : "Pending",
+            founder: work.founderStatus === "verified" ? `Verified${work.founderName ? ` - ${work.founderName}` : ""}` : "Pending",
+            before: work.beforeAmount,
+            after: work.afterAmount,
+            beforePaid: work.beforePaid ? "Paid" : "Unpaid",
+            afterPaid: work.afterPaid ? "Paid" : "Unpaid",
+          })),
+        ]
+      : active === "Dashboard"
+        ? [{
+            project: dashboard?.project?.name ?? "No project",
+            inventoryValue: dashboard?.inventoryValue ?? 0,
+            expenses: dashboard?.expenses ?? 0,
+            income: dashboard?.income ?? 0,
+            projectProgress: `${dashboard?.project?.progress ?? 0}%`,
+          }, ...items.map((item) => ({ item: item.name, code: item.code, quantity: item.quantity, unit: item.unit }))]
+        : moduleRows;
+    for (const row of rowsToExport) {
       const text = Object.entries(row)
         .filter(([key]) => !["id", "createdAt", "recorderId", "requesterId", "projectId", "password"].includes(key))
         .map(([key, value]) => `${key}: ${typeof value === "object" ? "" : String(value)}`)
@@ -529,32 +690,14 @@ export default function Home() {
   const login = async (event: React.FormEvent) => {
     event.preventDefault();
     setLoginError("");
-    let response: Response;
-    try {
-      response = await fetch("/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: loginName.trim().toLowerCase(), password: loginPassword }),
-      });
-    } catch {
-      setLoginError("Unable to reach the sign-in service. Check your connection and try again.");
-      return;
-    }
-
-    const body: unknown = await response.json().catch(() => null);
-    const account = typeof body === "object" && body !== null
-      ? body as { error?: unknown; name?: unknown; role?: unknown }
-      : null;
+    const response = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: loginName.trim().toLowerCase(), password: loginPassword }),
+    });
+    const account = await response.json();
     if (!response.ok) {
-      setLoginError(
-        typeof account?.error === "string"
-          ? account.error
-          : "Sign-in service is temporarily unavailable. Please try again later.",
-      );
-      return;
-    }
-    if (typeof account?.name !== "string" || typeof account.role !== "string") {
-      setLoginError("Unexpected response from the sign-in service.");
+      setLoginError(account.error ?? "Unable to sign in");
       return;
     }
     const accountRole = account.role === "Owner / Founder" ? "Founder" : account.role;
@@ -676,7 +819,10 @@ export default function Home() {
             <>
               <div className="page-heading">
                 <div><p className="eyebrow">{t("ERP OVERVIEW")}</p><h1>{t("Dashboard")}</h1></div>
-                <button className="primary-button" onClick={() => setModalOpen(true)}><Plus size={16} /> {t("New transaction")}</button>
+                <div className="heading-actions">
+                  <button className="secondary-button" onClick={exportPdf}><Download size={15} /> {t("Export PDF")}</button>
+                  <button className="primary-button" onClick={() => setModalOpen(true)}><Plus size={16} /> {t("New transaction")}</button>
+                </div>
               </div>
 
               <section className="dashboard-grid">
@@ -828,7 +974,10 @@ export default function Home() {
             <section className="module-page room-progress-page">
               <div className="page-heading">
                 <div><p className="eyebrow">{t("SPRING PLUS MANAGEMENT")}</p><h1>{t("Room Progress")}</h1></div>
-                <span className="record-count">{finishedFloorCount} / {progressFloors.length} {t("Finished floors")}</span>
+                <div className="heading-actions">
+                  <button className="secondary-button" onClick={exportPdf}><Download size={15} /> {t("Export PDF")}</button>
+                  <span className="record-count">{finishedFloorCount} / {progressFloors.length} {t("Finished floors")}</span>
+                </div>
               </div>
               <div className="room-progress-summary">
                 <article className="panel"><span>{t("Completed rooms")}</span><strong>{completedRoomCount}<small> / {projectRooms.length}</small></strong></article>
@@ -874,22 +1023,57 @@ export default function Home() {
                         {selectedFloor.rooms.map((room) => {
                           const isComplete = room.status === "completed";
                           return (
-                            <button
-                              key={room.id}
-                              type="button"
-                              className={`room-tracker-button ${isComplete ? "completed" : ""}`}
-                              aria-label={`${t(isComplete ? "Mark room unfinished" : "Mark room complete")} ${room.code}`}
-                              aria-pressed={isComplete}
-                              disabled={updatingRoomId !== null}
-                              onClick={() => void updateRoomStatus(room)}
-                            >
-                              <span className="room-tracker-check">{isComplete && <Check size={14} />}</span>
-                              <strong>{room.code}</strong>
-                              <small>{t(isComplete ? "Finished" : "Needs work")}</small>
-                            </button>
+                            <div key={room.id} className={`room-tracker-button ${isComplete ? "completed" : ""}`}>
+                              <button
+                                type="button"
+                                className="room-tracker-status"
+                                aria-label={`${t(isComplete ? "Mark room unfinished" : "Mark room complete")} ${room.code}`}
+                                aria-pressed={isComplete}
+                                disabled={updatingRoomId !== null}
+                                onClick={() => void updateRoomStatus(room)}
+                              >
+                                <span className="room-tracker-check">{isComplete && <Check size={14} />}</span>
+                                <strong>{room.code}</strong>
+                                <small>{t(isComplete ? "Finished" : "Needs work")}</small>
+                              </button>
+                              <button type="button" className="room-work-open" onClick={() => { setSelectedWorkRoomId(room.id); void loadRoomWorkItems(room.id); }}>Work & payments</button>
+                            </div>
                           );
                         })}
                       </div>
+                      {selectedWorkRoomId && (
+                        <div className="room-work-panel">
+                          <div className="card-heading">
+                            <div><span>Room work verification</span><small>{projectRooms.find((room) => room.id === selectedWorkRoomId)?.code ?? ""}</small></div>
+                            {loadingRoomWork && <span className="record-count">Saving/loading...</span>}
+                          </div>
+                          {["A", "B", "C", "D", "E", "F", "G", "H"].map((section) => {
+                            const sectionItems = roomWorkItems.filter((item) => item.section === section);
+                            if (sectionItems.length === 0) return null;
+                            return (
+                              <section className="room-work-section" key={section}>
+                                <h3>Section {section}</h3>
+                                {sectionItems.map((work) => (
+                                  <div className="room-work-row" key={work.id}>
+                                    <strong>{work.workName}</strong>
+                                    <div className="form-grid">
+                                      <label>Before ETB<input type="number" min="0" value={work.beforeAmount} onChange={(event) => setRoomWorkItems((current) => current.map((item) => item.id === work.id ? { ...item, beforeAmount: Number(event.target.value) } : item))} /></label>
+                                      <label>After ETB<input type="number" min="0" value={work.afterAmount} onChange={(event) => setRoomWorkItems((current) => current.map((item) => item.id === work.id ? { ...item, afterAmount: Number(event.target.value) } : item))} /></label>
+                                    </div>
+                                    <div className="work-markers">
+                                      <label><input type="checkbox" checked={work.beforePaid} onChange={(event) => void updateRoomWork(work, { beforePaid: event.target.checked, beforeAmount: work.beforeAmount })} /> Before paid</label>
+                                      <label><input type="checkbox" checked={work.afterPaid} onChange={(event) => void updateRoomWork(work, { afterPaid: event.target.checked, afterAmount: work.afterAmount })} /> After paid</label>
+                                      <label><input type="checkbox" checked={work.inspectorStatus === "signed"} onChange={(event) => void updateRoomWork(work, { inspectorStatus: event.target.checked ? "signed" : "pending", inspectorName: accountName })} /> Inspector sign</label>
+                                      <label><input type="checkbox" checked={work.founderStatus === "verified"} onChange={(event) => void updateRoomWork(work, { founderStatus: event.target.checked ? "verified" : "pending", founderName: accountName })} /> Founder verify</label>
+                                    </div>
+                                    <button type="button" className="secondary-button" onClick={() => void updateRoomWork(work, { beforeAmount: work.beforeAmount, afterAmount: work.afterAmount })}>Save work & payment</button>
+                                  </div>
+                                ))}
+                              </section>
+                            );
+                          })}
+                        </div>
+                      )}
                     </article>
                   )}
                 </div>
@@ -927,7 +1111,14 @@ export default function Home() {
                                 {Array.isArray(value) ? `${value.length} ${t("Rooms")}` : value && typeof value === "object" ? String((value as { name?: unknown }).name ?? "-") : t(String(value ?? "-"))}
                               </td>
                             ))}
-                            {active !== "House Materials" && <td><button className="delete-button" aria-label={t("Delete")} title={t("Delete")} onClick={() => deleteRow(row)}><Trash2 size={15} /></button></td>}
+                            {active !== "House Materials" && (
+                              <td>
+                                {active === "Projects" && (
+                                  <button className="edit-button" type="button" aria-label="Edit project" title="Edit project" onClick={() => editProject(row)}>Edit</button>
+                                )}
+                                <button className="delete-button" aria-label={t("Delete")} title={t("Delete")} onClick={() => deleteRow(row)}><Trash2 size={15} /></button>
+                              </td>
+                            )}
                           </tr>
                         ))}
                       </tbody>
@@ -943,11 +1134,17 @@ export default function Home() {
       {modalOpen && (
         <div className="modal-backdrop" onMouseDown={() => setModalOpen(false)}>
           <form className="modal" onSubmit={submitRequest} onMouseDown={(event) => event.stopPropagation()}>
-            <div className="modal-heading"><div><p className="eyebrow">{t("NEW RECORD")}</p><h2>{t(active)}</h2></div><button type="button" className="icon-plain" aria-label={t("Close")} onClick={() => setModalOpen(false)}><X size={19} /></button></div>
+            <div className="modal-heading"><div><p className="eyebrow">{editingProjectId ? "EDIT PROJECT" : t("NEW RECORD")}</p><h2>{t(active)}</h2></div><button type="button" className="icon-plain" aria-label={t("Close")} onClick={() => { setModalOpen(false); setEditingProjectId(null); }}><X size={19} /></button></div>
             {active === "Projects" && <>
               <label>{t("Project name")}<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
               <div className="form-grid"><label>{t("Client")}<input value={form.client} onChange={(e) => setForm({ ...form, client: e.target.value })} /></label><label>{t("Work type")}<input value={form.workType} onChange={(e) => setForm({ ...form, workType: e.target.value })} /></label></div>
               <label>{t("Floor")}<input value={form.floor} onChange={(e) => setForm({ ...form, floor: e.target.value })} /></label>
+              {!editingProjectId && (
+                <div className="form-grid">
+                  <label>Number of floors<input required type="number" min="1" max="100" value={form.floorCount} onChange={(e) => setForm({ ...form, floorCount: e.target.value })} /></label>
+                  <label>Rooms per floor<input required type="number" min="1" max="500" value={form.roomsPerFloor} onChange={(e) => setForm({ ...form, roomsPerFloor: e.target.value })} /></label>
+                </div>
+              )}
             </>}
             {(active === "Inventory" || active === "Materials in Stock") && <>
               <div className="form-grid"><label>{t("Item code")}<input required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></label><label>{t("Item name")}<input required value={form.itemName} onChange={(e) => setForm({ ...form, itemName: e.target.value })} /></label></div>
@@ -1005,7 +1202,7 @@ export default function Home() {
             </>}
             {active === "Dashboard" && <label>{t("Record")}<input /></label>}
             {actionError && <p className="action-error" role="alert">{t(actionError)}</p>}
-            <button className="primary-button modal-submit" type="submit" disabled={active === "House Materials" && moduleIsLoading}>{t("Save record")}</button>
+            <button className="primary-button modal-submit" type="submit" disabled={isSaving || (active === "House Materials" && moduleIsLoading)}>{isSaving ? t("Loading...") : t("Save record")}</button>
           </form>
         </div>
       )}
